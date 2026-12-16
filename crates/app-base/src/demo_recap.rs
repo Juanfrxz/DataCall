@@ -106,4 +106,4 @@ pub fn attendance(now: DateTime<Utc>) -> Attendance {
     ])
 }
 
-pub const DEMO_FILE_BYTES: &[u8] = b"Rusty Teams demo file\n";
+pub const DEMO_FILE_BYTES: &[u8] = b"DataCall demo file\n";

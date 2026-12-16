@@ -21,13 +21,13 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, Interface, PCWSTR, PWSTR, w};
 
+use crate::FORWARDED_EVENTS;
 use crate::cdp_failure::{CallContext, failure_reason, tab_state};
 use crate::fanout::Subscribers;
 use crate::host_dialog::{self, Dialog};
 use crate::park::{ParkDecision, ParkGate};
 use crate::sleep::{Activity, CallTally, Sleep, blocker, call_label};
 use crate::transport::{HostState, UiRequest, WebViewTransport};
-use crate::{BROWSER_ARGUMENTS, FORWARDED_EVENTS};
 
 const WINDOW_CLASS: PCWSTR = w!("RustyTeamsWebView");
 const WM_DRAIN: u32 = WM_APP;
@@ -224,7 +224,7 @@ fn create_views(
 pub(crate) fn environment_options(os_sso: bool) -> ICoreWebView2EnvironmentOptions {
     let options = CoreWebView2EnvironmentOptions::default();
     unsafe {
-        options.set_additional_browser_arguments(BROWSER_ARGUMENTS.to_owned());
+        options.set_additional_browser_arguments(crate::network::arguments());
         options.set_allow_single_sign_on_using_os_primary_account(os_sso);
     }
     options.into()
@@ -291,6 +291,16 @@ fn create_view(
         controller.SetIsVisible(true)?;
         webview.Settings()?.SetIsStatusBarEnabled(false)?;
     }
+    crate::network::install(&webview, environment)?;
+    host_dialog::block_app_launch(&webview)?;
+    let handler = webview2_com::NewWindowRequestedEventHandler::create(Box::new(|_, args| {
+        if let Some(args) = args {
+            unsafe { args.SetHandled(true) }?;
+        }
+        Ok(())
+    }));
+    let mut token = 0;
+    unsafe { webview.add_NewWindowRequested(&handler, &mut token) }?;
     watch_source(&webview, app)?;
     watch_loads(&webview, app)?;
     watch_failures(&webview, app)?;

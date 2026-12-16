@@ -315,6 +315,7 @@ fn attach(
             })?;
         webview.Settings()?.SetIsStatusBarEnabled(false)?;
     }
+    crate::network::install(&webview, environment)?;
     match page.mode {
         DialogMode::Hosted => {
             serve_host_page(&webview, environment, &page)?;

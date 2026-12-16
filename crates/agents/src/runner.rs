@@ -112,6 +112,9 @@ pub async fn run_stop_invocation(invocation: &Invocation) {
 }
 
 pub async fn run_stop_invocation_within(invocation: &Invocation, limit: std::time::Duration) {
+    if !crate::ENABLED {
+        return;
+    }
     let mut command = command_for(invocation);
     command
         .stdin(Stdio::null())
@@ -136,6 +139,12 @@ pub async fn run(
     events: mpsc::UnboundedSender<RunUpdate>,
     stop: oneshot::Receiver<()>,
 ) -> RunOutcome {
+    if !crate::ENABLED {
+        return RunOutcome {
+            status: RunStatus::Stopped,
+            exit_code: None,
+        };
+    }
     let cleanup = plan.cleanup.clone();
     let outcome = run_plan(plan, format, events, stop).await;
     for path in cleanup {
@@ -280,6 +289,9 @@ fn first_line(bytes: &[u8]) -> Option<String> {
 }
 
 pub async fn probe(invocation: &Invocation) -> Result<String, String> {
+    if !crate::ENABLED {
+        return Err("Agents disabled".into());
+    }
     let mut command = command_for(invocation);
     command
         .stdin(Stdio::null())

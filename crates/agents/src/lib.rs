@@ -1,3 +1,5 @@
+const ENABLED: bool = false;
+
 mod action;
 mod catalog;
 mod chat;

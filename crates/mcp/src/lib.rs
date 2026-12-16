@@ -1,3 +1,5 @@
+const ENABLED: bool = false;
+
 mod auth;
 mod hub;
 pub mod install;

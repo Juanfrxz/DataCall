@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <variant>
@@ -30,6 +31,10 @@
 #include "rtc_base/thread_annotations.h"
 
 namespace livekit_ffi {
+
+#ifdef _WIN32
+class SharedPlayout;
+#endif
 
 /// ADM Proxy that manages synthetic and platform audio modes.
 ///
@@ -266,6 +271,10 @@ class AdmProxy : public webrtc::AudioDeviceModule {
   // state. Called when ref_count or playout_enabled changes.
   // If playout is active, stops the old mode and starts the new one.
   void SwitchPlayoutMode() RTC_RUN_ON(worker_thread_);
+#ifdef _WIN32
+  int32_t InitWindowsPlayout() RTC_RUN_ON(worker_thread_);
+  std::unique_ptr<SharedPlayout> shared_playout_ RTC_GUARDED_BY(worker_thread_);
+#endif
 
   // Switches recording to the correct ADM based on current state.
   // Called when ref_count or recording_enabled changes.

@@ -38,7 +38,7 @@ common:
   unknown: "Невідомо"
 notice:
   generic_detail: "Щось пішло не так: %{detail}"
-  refused_org_no_sign_in: "%{name} вимагає входу, який Rusty Teams поки не може тут показати, тому відкрито вашу домашню організацію"
+  refused_org_no_sign_in: "%{name} вимагає входу, який DataCall поки не може тут показати, тому відкрито вашу домашню організацію"
   refused_org: "Вхід до %{name} не завершено, тому відкрито вашу домашню організацію. Перейдіть до %{name} ще раз, щоб повторити спробу."
   personal_reaction_unavailable: "Поки недоступно в особистому Teams Free: реакцію не надіслано"
   personal_delete_unavailable: "Поки недоступно в особистому Teams Free: повідомлення не видалено"
@@ -281,7 +281,7 @@ settings:
     team_mentions: "@Згадки команди"
   appearance:
     color_scheme: Колірна схема
-    color_scheme_detail: Кольори для Rusty Teams
+    color_scheme_detail: Кольори для DataCall
     theme: Тема
     theme_detail: Тема для Teams
     theme_follow_os: Як в операційній системі
@@ -290,7 +290,7 @@ settings:
     theme_high_contrast: Висока контрастність
     language:
       title: Мова
-      detail: Мова Rusty Teams та елементів керування
+      detail: Мова DataCall та елементів керування
       follow_system: Як у системі
     region:
       title: Регіон
@@ -380,7 +380,7 @@ settings:
     not_installed: "Не встановлено"
     note_direct: "Агенти бачать лише те, що дозволено тут. Без перевірки вони надсилають від вашого імені."
     note_review: "Агенти бачать лише те, що дозволено тут. Вони ніколи не надсилають — це робите ви."
-    off: "Вимкнено — агенти не мають доступу до Rusty Teams"
+    off: "Вимкнено — агенти не мають доступу до DataCall"
     out_of_date: "Застаріло — Оновити"
     port: "Порт"
     port_detail: "Підключатися може лише цей комп’ютер"
@@ -499,8 +499,8 @@ notify:
   sent_picture: "Надіслано зображення"
   ends_current_call: "Прийняття завершить поточний виклик"
 install:
-  title: Встановити Rusty Teams?
-  body: "Розмістити Rusty Teams у %{folder} і додати до меню застосунків?"
+  title: Встановити DataCall?
+  body: "Розмістити DataCall у %{folder} і додати до меню застосунків?"
   move: Встановити
   not_now: Не зараз
   dont_ask: "Більше не питати"
@@ -510,7 +510,7 @@ install:
   menu_title: Меню застосунків
   installed_detail: "Встановлено в %{folder}"
   other_copy_detail: "У %{folder} встановлено іншу збірку"
-  not_installed_detail: Не встановлено. Встановлення додає Rusty Teams до меню застосунків
+  not_installed_detail: Не встановлено. Встановлення додає DataCall до меню застосунків
   replace: Замінити цією збіркою
   remove: Видалити
   ask_on_start: Пропонувати встановлення під час запуску
@@ -523,16 +523,16 @@ install:
   auto_updates: Оновлення
   auto_updates_detail: Шукати нові випуски. Встановлена копія оновлюється сама; інші копії відкривають сторінку випуску
   update_available_title: Доступне оновлення
-  update_available_body: "Доступна версія Rusty Teams %{version}. У вас %{current}."
+  update_available_body: "Доступна версія DataCall %{version}. У вас %{current}."
   update_now: Оновити
   update_downloading: "Завантаження %{version}... %{percent}%"
   hide: Приховати
   update_ready_title: Оновлення готове
-  update_ready_body: "%{version} завантажено. Перезапустіть Rusty Teams, щоб завершити оновлення."
+  update_ready_body: "%{version} завантажено. Перезапустіть DataCall, щоб завершити оновлення."
   later: Пізніше
   restart_now: Перезапустити зараз
   open_release: Відкрити випуск
-  up_to_date: У вас найновіша версія Rusty Teams
+  up_to_date: У вас найновіша версія DataCall
   update_failed: "Не вдалося перевірити оновлення: %{detail}"
 calls:
   notice:
@@ -1192,7 +1192,7 @@ agents:
 auth:
   sign_in: Увійти
   splash:
-    starting: Запуск Rusty Teams
+    starting: Запуск DataCall
     signing_in: Вхід
     opening_browser: Відкриття браузера для входу…
     awaiting_browser: Увійдіть у Teams у вікні браузера, що відкрилося

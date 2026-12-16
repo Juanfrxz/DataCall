@@ -1,54 +1,7 @@
 use gpui_kit::App;
-use url::Url;
-
-const WEB_SCHEMES: [&str; 2] = ["https", "http"];
-const PLAIN_SCHEMES: [&str; 5] = ["mailto", "tel", "sip", "callto", "msteams"];
-const OFFICE_SCHEMES: [&str; 8] = [
-    "ms-word",
-    "ms-excel",
-    "ms-powerpoint",
-    "ms-visio",
-    "ms-access",
-    "ms-project",
-    "ms-publisher",
-    "ms-infopath",
-];
-
+/// Limit external navigation too. In particular, never launch the official Teams client.
 pub fn openable_url(raw: &str) -> Option<String> {
-    let url = Url::parse(raw.trim()).ok()?;
-    let scheme = url.scheme();
-    let allowed = if WEB_SCHEMES.contains(&scheme) {
-        url.host_str().is_some_and(|host| !host.is_empty())
-    } else if PLAIN_SCHEMES.contains(&scheme) {
-        url.host().is_none() && !url.path().contains('\\')
-    } else if scheme == "onenote" {
-        web_document(url.path()).is_some()
-    } else if OFFICE_SCHEMES.contains(&scheme) {
-        // Only `<command>[|<command>…]|u|<https document>`: other `|` arguments could hide a UNC path.
-        matches!(
-            url.path().split('|').collect::<Vec<_>>()[..],
-            [ref commands @ .., "u", document]
-                if !commands.is_empty()
-                    && commands.iter().all(|command| {
-                        !command.is_empty() && command.bytes().all(|b| b.is_ascii_alphanumeric())
-                    })
-                    && web_document(document).is_some()
-        )
-    } else {
-        false
-    };
-    allowed.then(|| url.into())
-}
-
-/// The raw text must already be the parsed form: Office gets the raw text, so a form the
-/// parser rewrites (`https:\\host\share`) would be checked as one thing and opened as another.
-fn web_document(document: &str) -> Option<Url> {
-    let parsed = Url::parse(document).ok()?;
-    // Case-insensitive: the parser lowercases the host, which changes nothing Office sees.
-    (parsed.scheme() == "https"
-        && parsed.host_str().is_some()
-        && parsed.as_str().eq_ignore_ascii_case(document))
-    .then_some(parsed)
+    session::trusted_url::local_https(raw.trim()).map(Into::into)
 }
 
 pub fn is_openable_url(raw: &str) -> bool {
@@ -73,18 +26,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn web_mail_and_teams_links_open() {
+    fn only_microsoft_https_links_open() {
+        assert!(is_openable_url("https://contoso.sharepoint.com/x.pdf"));
         for url in [
-            "https://contoso.sharepoint.com/x.pdf",
-            "http://intranet.example/x",
-            "mailto:someone@example.com",
-            "tel:+491234",
+            "http://intranet.example",
+            "https://example.org",
             "msteams:/l/chat/0/0",
-            "onenote:https://contoso.sharepoint.com/n.one",
-            "ms-word:ofe|u|https://contoso.sharepoint.com/a.docx",
-            "ms-word:ofe|ofc|u|https://contoso.sharepoint.com/a.docx",
+            "https://graph.microsoft.com:3000",
+            "https://user@graph.microsoft.com",
         ] {
-            assert!(is_openable_url(url), "{url}");
+            assert!(!is_openable_url(url));
         }
     }
 

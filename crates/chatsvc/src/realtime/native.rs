@@ -852,6 +852,16 @@ async fn open_socket(
     host: &str,
     url: &str,
 ) -> Result<Socket, tokio_tungstenite::tungstenite::Error> {
+    if !session::local_network::allowed_host(host)
+        || !session::trusted_url::may_carry_credentials(url)
+        || !url.starts_with("wss://")
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "Non-Microsoft socket",
+        )
+        .into());
+    }
     let mut addresses: Vec<std::net::SocketAddr> =
         tokio::net::lookup_host((host, 443)).await?.collect();
     addresses.sort_by_key(|address| address.is_ipv6());

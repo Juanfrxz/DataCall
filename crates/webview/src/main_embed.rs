@@ -208,12 +208,13 @@ fn environment_ready(host: &Rc<HostInner>, environment: Option<ICoreWebView2Envi
 fn create_controller(environment: &ICoreWebView2Environment, embed: &SharedEmbed) {
     let container = embed.borrow().container;
     let target = embed.clone();
+    let network_env = environment.clone();
     let handler =
         CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |code, controller| {
             let attached = code
                 .and_then(|()| controller.ok_or_else(|| windows::core::Error::from(HRESULT(-1))))
                 .and_then(|controller| {
-                    attach(&target, controller.clone()).inspect_err(|_| unsafe {
+                    attach(&target, controller.clone(), &network_env).inspect_err(|_| unsafe {
                         let _ = controller.Close();
                     })
                 });
@@ -227,7 +228,11 @@ fn create_controller(environment: &ICoreWebView2Environment, embed: &SharedEmbed
     }
 }
 
-fn attach(embed: &SharedEmbed, controller: ICoreWebView2Controller) -> windows::core::Result<()> {
+fn attach(
+    embed: &SharedEmbed,
+    controller: ICoreWebView2Controller,
+    environment: &ICoreWebView2Environment,
+) -> windows::core::Result<()> {
     let (spec, events, closed) = {
         let state = embed.borrow();
         (state.spec.clone(), state.events.clone(), state.closed)
@@ -248,6 +253,7 @@ fn attach(embed: &SharedEmbed, controller: ICoreWebView2Controller) -> windows::
             })?;
         webview.Settings()?.SetIsStatusBarEnabled(false)?;
     }
+    crate::network::install(&webview, environment)?;
     keep_on_microsoft_hosts(&webview)?;
     block_app_launch(&webview)?;
     watch_source(&webview, events.clone())?;

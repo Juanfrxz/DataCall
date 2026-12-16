@@ -51,6 +51,17 @@ pub fn is_trusted_https_url(raw: &str, rules: &[HostRule]) -> bool {
     trusted_https_url(raw, rules).is_some()
 }
 
+/// Content hosts do not acquire permission to receive authentication tokens.
+pub fn local_https(raw: &str) -> Option<Url> {
+    let url = Url::parse(raw).ok()?;
+    (url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.port().is_none()
+        && crate::local_network::allowed_host(url.host_str()?))
+    .then_some(url)
+}
+
 pub fn may_carry_credentials(raw: &str) -> bool {
     is_trusted_https_url(raw, &MICROSOFT_HOSTS) || is_websocket_to(raw, &MICROSOFT_HOSTS)
 }
@@ -70,6 +81,53 @@ fn is_websocket_to(raw: &str, rules: &[HostRule]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_policy_requires_https_and_no_user_info() {
+        assert!(local_https("https://teams.cloud.microsoft/").is_some());
+        for url in [
+            "https://user:pass@teams.microsoft.com/",
+            "https://teams.microsoft.com:8443/",
+            "https://teams.microsoft.com.invalid/",
+            "http://teams.microsoft.com/",
+            "msteams:/l/chat/0/0",
+            "https://raw.githubusercontent.com/",
+        ] {
+            assert!(local_https(url).is_none(), "{url}");
+        }
+    }
+
+    #[tokio::test]
+    async fn local_policy_blocks_connections_before_dns() {
+        crate::ensure_crypto_provider();
+        let client = reqwest::Client::new();
+        for url in [
+            "https://blocked.invalid/",
+            "http://127.0.0.1:1/",
+            "https://graph.microsoft.com:444/",
+        ] {
+            let error = client.get(url).send().await.unwrap_err();
+            assert!(
+                format!("{error:?}").contains("Blocked by Microsoft-only network policy"),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "Contacts Microsoft's public OpenID configuration without account data"]
+    async fn local_policy_allows_public_microsoft_sign_in_metadata() {
+        crate::ensure_crypto_provider();
+        let response = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .unwrap()
+            .get("https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration")
+            .send()
+            .await
+            .unwrap();
+        assert!(response.status().is_success());
+    }
 
     const AMS: [HostRule; 1] = [HostRule::Domain("asm.skype.com")];
 

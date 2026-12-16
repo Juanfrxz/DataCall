@@ -167,6 +167,10 @@ pub(super) fn open_peer(
     with_data_channel: bool,
 ) -> Result<PeerSession> {
     let mut configuration = RtcConfiguration::default();
+    if !crate::relay::RELAY_CANDIDATES.contains(&relay_host) {
+        return Err(Error::Webrtc("Microsoft relay required".to_owned()));
+    }
+    configuration.ice_transport_type = libwebrtc::peer_connection_factory::IceTransportsType::Relay;
     configuration.ice_servers = vec![grant.ice_server(relay_host)];
     let peer = factory
         .create_peer_connection(configuration)

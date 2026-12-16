@@ -13,6 +13,8 @@ mod host;
 mod host_dialog;
 #[cfg(windows)]
 mod main_embed;
+#[cfg(windows)]
+mod network;
 #[cfg(any(windows, test))]
 mod park;
 #[cfg(any(windows, test))]

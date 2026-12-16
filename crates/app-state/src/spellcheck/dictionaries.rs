@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use super::catalog::Language;
 
+const ALLOW_DOWNLOADS: bool = false;
 const REMOTE_ROOT: &str = "https://raw.githubusercontent.com/wooorm/dictionaries/8cfea406b505e4d7df52d5a19bce525df98c54ab/dictionaries";
 const OWN_DIRECTORY: &str = "dictionaries";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
@@ -117,6 +118,9 @@ pub fn load(files: &DictionaryFiles) -> Result<spellbook::Dictionary, String> {
 }
 
 pub async fn download(language: &'static Language) -> Result<DictionaryFiles, String> {
+    if !ALLOW_DOWNLOADS {
+        return Err("Only locally installed dictionaries are available".into());
+    }
     let directory = own_directory().ok_or_else(|| "no data directory".to_owned())?;
     let client = reqwest::Client::builder()
         .connect_timeout(CONNECT_TIMEOUT)

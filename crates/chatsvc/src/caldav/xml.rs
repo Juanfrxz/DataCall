@@ -1,5 +1,34 @@
 use quick_xml::Reader;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesText, Event};
+
+// quick-xml 0.41 emits entity references separately. Join adjacent pieces
+// before trimming so an escaped ampersand cannot truncate a DAV value.
+fn next_event<'a>(
+    reader: &mut Reader<&'a [u8]>,
+    pending: &mut Option<Event<'a>>,
+) -> quick_xml::Result<Event<'a>> {
+    let mut text = String::new();
+    loop {
+        let event = match pending.take() {
+            Some(event) => event,
+            None => reader.read_event()?,
+        };
+        match event {
+            Event::Text(value) => text.push_str(&value.decode()?),
+            Event::GeneralRef(reference) => {
+                text.push('&');
+                text.push_str(&reference.decode()?);
+                text.push(';');
+            }
+            event if text.trim().is_empty() => return Ok(event),
+            event => {
+                *pending = Some(event);
+                let decoded = quick_xml::escape::unescape(text.trim())?.into_owned();
+                return Ok(Event::Text(BytesText::from_escaped(decoded)));
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct PropfindResponse {
@@ -18,14 +47,13 @@ pub struct PropfindResponse {
 
 pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
     let mut reader = Reader::from_str(xml);
-    reader.config_mut().trim_text(true);
+    let mut pending = None;
     let mut responses = Vec::new();
     let mut current = PropfindResponse::default();
     let mut in_response = false;
-    let mut buf = Vec::new();
     let mut path: Vec<String> = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match next_event(&mut reader, &mut pending) {
             Ok(Event::Start(e)) => {
                 let local = local_name(&e.name().as_ref());
                 path.push(local.clone());
@@ -40,7 +68,7 @@ pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
                     for attr in e.attributes().flatten() {
                         if local_name(attr.key.as_ref()) == "name"
                             && attr
-                                .unescape_value()
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                                 .map(|v| v.eq_ignore_ascii_case("VEVENT"))
                                 .unwrap_or(false)
                         {
@@ -58,7 +86,7 @@ pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
                     for attr in e.attributes().flatten() {
                         if local_name(attr.key.as_ref()) == "name"
                             && attr
-                                .unescape_value()
+                                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
                                 .map(|v| v.eq_ignore_ascii_case("VEVENT"))
                                 .unwrap_or(false)
                         {
@@ -73,7 +101,7 @@ pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
                 }
             }
             Ok(Event::Text(t)) => {
-                let text = t.unescape().unwrap_or_default().to_string();
+                let text = t.decode().unwrap_or_default().into_owned();
                 let leaf = path.last().cloned().unwrap_or_default();
                 if !in_response {
                     continue;
@@ -112,7 +140,6 @@ pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
             Err(_) => break,
             _ => {}
         }
-        buf.clear();
     }
     responses
 }
@@ -120,16 +147,15 @@ pub fn parse_multistatus(xml: &str) -> Vec<PropfindResponse> {
 pub fn parse_calendar_query(xml: &str) -> Vec<(String, Option<String>, String)> {
     // href, etag, calendar-data
     let mut reader = Reader::from_str(xml);
-    reader.config_mut().trim_text(true);
+    let mut pending = None;
     let mut out = Vec::new();
     let mut href = String::new();
     let mut etag = None;
     let mut data = String::new();
     let mut in_response = false;
     let mut path: Vec<String> = Vec::new();
-    let mut buf = Vec::new();
     loop {
-        match reader.read_event_into(&mut buf) {
+        match next_event(&mut reader, &mut pending) {
             Ok(Event::Start(e)) => {
                 let local = local_name(&e.name().as_ref());
                 path.push(local.clone());
@@ -144,7 +170,7 @@ pub fn parse_calendar_query(xml: &str) -> Vec<(String, Option<String>, String)> 
                 if !in_response {
                     continue;
                 }
-                let text = t.unescape().unwrap_or_default().to_string();
+                let text = t.decode().unwrap_or_default().into_owned();
                 let leaf = path.last().cloned().unwrap_or_default();
                 match leaf.as_str() {
                     "href" if href.is_empty() => href = text,
@@ -172,7 +198,6 @@ pub fn parse_calendar_query(xml: &str) -> Vec<(String, Option<String>, String)> 
             Err(_) => break,
             _ => {}
         }
-        buf.clear();
     }
     out
 }
@@ -229,4 +254,13 @@ pub fn calendar_query_body(start: &str, end: &str, expand: bool) -> String {
   </c:filter>
 </c:calendar-query>"#
     )
+}
+
+#[test]
+fn local_policy_xml_preserves_escaped_text() {
+    let xml = "<response><displayname>One &amp; Two &#33;</displayname></response>";
+    assert_eq!(
+        parse_multistatus(xml)[0].displayname.as_deref(),
+        Some("One & Two !")
+    );
 }

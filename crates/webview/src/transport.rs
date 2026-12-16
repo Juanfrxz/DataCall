@@ -284,3 +284,30 @@ mod tests {
         assert!(diagnosis.app_tab_open);
     }
 }
+
+#[test]
+#[ignore = "Opens Microsoft sign-in in an empty profile without OS sign-in"]
+fn local_policy_webview_sign_in() {
+    let path = std::path::PathBuf::from(std::env::var_os("RUSTY_TEAMS_TEST_PROFILE").unwrap());
+    std::fs::create_dir(&path).expect("must use a new, empty profile");
+    let host = crate::start(crate::HostConfig {
+        user_data_folder: path,
+        os_sso: false,
+        window_title: "DataCall - prueba sin cuenta".into(),
+        log: |_| {},
+        apps: &App::ALL,
+    });
+    for _ in 0..240 {
+        {
+            let state = host.state.borrow();
+            if let Some(error) = &state.failure {
+                panic!("WebView2 initialization error: {error}");
+            }
+            if state.ready && state.urls.values().any(|url| is_login_url(url)) {
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    panic!("No Microsoft login origin detected within 60 seconds");
+}

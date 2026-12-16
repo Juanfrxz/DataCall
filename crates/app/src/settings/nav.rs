@@ -9,17 +9,16 @@ use crate::settings_section::SettingsSection;
 use crate::theme;
 use crate::views::widgets::icon;
 
-pub const TEAMS_GROUP: [SettingsSection; 8] = [
+pub const TEAMS_GROUP: [SettingsSection; 7] = [
     SettingsSection::General,
     SettingsSection::Notifications,
     SettingsSection::Appearance,
     SettingsSection::Chats,
     SettingsSection::Calls,
     SettingsSection::Calendar,
-    SettingsSection::CalendarAccounts,
     SettingsSection::Devices,
 ];
-pub const RUSTY_GROUP: [SettingsSection; 2] = [SettingsSection::Agents, SettingsSection::Mcp];
+pub const RUSTY_GROUP: [SettingsSection; 0] = [];
 const ITEM_MIN_HEIGHT: f32 = 32.;
 const ITEM_PADDING_Y: f32 = 6.;
 const ITEM_LINE_HEIGHT: f32 = 20.;

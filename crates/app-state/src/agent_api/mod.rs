@@ -140,6 +140,7 @@ pub fn describe_install_error(error: &mcp::install::InstallError) -> String {
 
 pub fn describe_server_error(error: &mcp::ServerError) -> String {
     match error {
+        mcp::ServerError::Disabled => error.to_string(),
         mcp::ServerError::PortInUse { port } => {
             tr_with("settings.mcp.port_in_use", &[("port", &port.to_string())])
         }

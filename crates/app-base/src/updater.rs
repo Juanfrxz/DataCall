@@ -177,11 +177,9 @@ pub fn roll_back(files: &dyn FileSystem, completed: &[FileOperation]) {
     }
 }
 
-const DISABLE_VARIABLE: &str = "RUSTY_TEAMS_DISABLE_UPDATES";
-
-/// Set by IT to keep the installed version: no release checks, no downloads, no swaps.
+/// Local builds are updated manually after reviewing and auditing dependencies.
 pub fn updates_disabled() -> bool {
-    std::env::var_os(DISABLE_VARIABLE).is_some_and(|value| !value.is_empty() && value != "0")
+    true
 }
 
 pub fn check(paths: &UpdatePaths) -> bool {

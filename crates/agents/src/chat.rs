@@ -329,6 +329,9 @@ fn endpoint(profile: &AgentProfile) -> Result<(String, String, bool, String), St
 }
 
 fn client(timeout: std::time::Duration) -> Result<reqwest::Client, String> {
+    if !crate::ENABLED {
+        return Err("Agents disabled".into());
+    }
     reqwest::Client::builder()
         .timeout(timeout)
         .build()

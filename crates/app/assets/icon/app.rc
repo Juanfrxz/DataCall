@@ -1,17 +1,18 @@
 1 ICON "teams-fast.ico"
 
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION 0,10,1,1
+PRODUCTVERSION 0,10,1,1
 {
   BLOCK "StringFileInfo"
   {
     BLOCK "040904B0"
     {
-      VALUE "ProductName", "Rusty Teams"
-      VALUE "FileDescription", "Rusty Teams"
-      VALUE "FileVersion", "0.1.0.0"
-      VALUE "ProductVersion", "0.1.0.0"
+      VALUE "OriginalFilename", "DataCall.exe"
+      VALUE "ProductName", "DataCall"
+      VALUE "FileDescription", "DataCall"
+      VALUE "FileVersion", "0.10.1.1"
+      VALUE "ProductVersion", "0.10.1.1"
     }
   }
   BLOCK "VarFileInfo"

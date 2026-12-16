@@ -153,6 +153,19 @@ fn parse_arguments(input: impl IntoIterator<Item = String>) -> Result<Arguments,
             _ => return Err(format!("unknown argument {flag:?}")),
         }
     }
+    if arguments.endpoint.is_some() {
+        return Err("This local build uses its own embedded WebView2 session".into());
+    }
+    if arguments.account.is_none() {
+        arguments.account = Some(
+            if arguments.demo {
+                "local-demo"
+            } else {
+                "local-ms"
+            }
+            .into(),
+        );
+    }
     Ok(arguments)
 }
 
@@ -550,8 +563,6 @@ mod tests {
             "echo",
             "--database",
             "/tmp/cache.db",
-            "--endpoint",
-            "http://127.0.0.1:9222",
             "--open",
             "1",
             app_base::orgs::OPEN_CONVERSATION_FLAG,
@@ -562,6 +573,7 @@ mod tests {
         let arguments = parse(&input).expect("parsed");
         assert!(arguments.demo && arguments.read_only && arguments.autostart);
         assert_eq!(arguments.remote_command, Some(RemoteCommand::EchoCall));
-        assert!(parse(&[]).is_ok());
+        assert_eq!(parse(&[]).unwrap().account.as_deref(), Some("local-ms"));
+        assert!(parse(&["--endpoint", "http://127.0.0.1:9222"]).is_err());
     }
 }

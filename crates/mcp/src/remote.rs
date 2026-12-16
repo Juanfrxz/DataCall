@@ -19,6 +19,9 @@ pub struct ToolSession {
 
 impl ToolSession {
     pub async fn connect(endpoint: &McpEndpoint) -> Result<Self, String> {
+        if !crate::ENABLED {
+            return Err("MCP is disabled in this build".into());
+        }
         let transport = StreamableHttpClientTransport::from_config(
             StreamableHttpClientTransportConfig::with_uri(endpoint.url.clone())
                 .auth_header(endpoint.token.clone()),

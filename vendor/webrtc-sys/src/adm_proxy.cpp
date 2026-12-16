@@ -21,6 +21,9 @@
 #include "api/make_ref_counted.h"
 #include "rtc_base/checks.h"
 #include "rtc_base/logging.h"
+#ifdef _WIN32
+#include "livekit/shared_playout_win.h"
+#endif
 
 #if defined(__ANDROID__)
 #include <jni.h>
@@ -64,6 +67,9 @@ AdmProxy::~AdmProxy() {
   // so the sub ADMs are terminated and destroyed on their owning thread.
   RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
+#ifdef _WIN32
+    shared_playout_.reset();
+#endif
     if (synthetic_adm_) {
       synthetic_adm_->Terminate();
       synthetic_adm_ = nullptr;
@@ -289,7 +295,43 @@ bool AdmProxy::playout_enabled() const {
 // Mode Switching Helpers (worker thread only)
 // =============================================================================
 
+#ifdef _WIN32
+int32_t AdmProxy::InitWindowsPlayout() {
+  if (shared_playout_ && shared_playout_->Initialized()) return 0;
+  shared_playout_.reset();
+  if (platform_adm_->InitPlayout() == 0) return 0;
+
+  // The legacy ADM rejects some multichannel endpoints. Keep the same endpoint
+  // and the same WebRTC mixer (including its far-end signal for echo control).
+  platform_adm_->StopPlayout();
+  std::string id;
+  if (selected_playout_device_) {
+    if (auto* index = std::get_if<uint16_t>(&*selected_playout_device_)) {
+      char name[webrtc::kAdmMaxDeviceNameSize] = {};
+      char guid[webrtc::kAdmMaxGuidSize] = {};
+      if (platform_adm_->PlayoutDeviceName(*index, name, guid) != 0 || !guid[0])
+        return -1;
+      id = guid;
+    }
+  }
+  auto render = std::make_unique<SharedPlayout>();
+  if (!render->Open(id, [transport = audio_transport_](int16_t* samples) {
+        if (!transport) return;
+        int64_t elapsed = -1, ntp = -1;
+        size_t written = 0;
+        transport->NeedMorePlayData(SharedPlayout::kFrames,
+            SharedPlayout::kChannels * sizeof(int16_t), SharedPlayout::kChannels,
+            48000, samples, written, &elapsed, &ntp);
+      })) return -1;
+  shared_playout_ = std::move(render);
+  return 0;
+}
+#endif
+
 void AdmProxy::SwitchPlayoutMode() {
+#ifdef _WIN32
+  if (!IsPlatformPlayoutActive()) shared_playout_.reset();
+#endif
   if (!playing_) return;
 
   if (IsPlatformPlayoutActive()) {
@@ -298,8 +340,7 @@ void AdmProxy::SwitchPlayoutMode() {
       synthetic_adm_->StopPlayout();
     }
     if (platform_adm_) {
-      platform_adm_->InitPlayout();
-      platform_adm_->StartPlayout();
+      if (InitPlayout() == 0) StartPlayout();
     }
   } else {
     // Switch to synthetic mode - stop platform ADM, start synthetic ADM
@@ -346,6 +387,10 @@ int32_t AdmProxy::ActiveAudioLayer(AudioLayer* audioLayer) const {
 int32_t AdmProxy::RegisterAudioCallback(webrtc::AudioTransport* transport) {
   return RunOnWorker([this, transport] {
     RTC_DCHECK_RUN_ON(worker_thread_);
+#ifdef _WIN32
+    const bool replace = shared_playout_ && transport != audio_transport_;
+    if (replace) shared_playout_.reset();  // Join before releasing the old transport.
+#endif
     audio_transport_ = transport;
 
     // Register with both ADMs so they're ready when we switch modes
@@ -355,6 +400,9 @@ int32_t AdmProxy::RegisterAudioCallback(webrtc::AudioTransport* transport) {
     if (platform_adm_) {
       platform_adm_->RegisterAudioCallback(transport);
     }
+#ifdef _WIN32
+    if (replace && transport) SwitchPlayoutMode();
+#endif
     return 0;
   });
 }
@@ -376,6 +424,9 @@ int32_t AdmProxy::Init() {
 int32_t AdmProxy::Terminate() {
   return RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
+#ifdef _WIN32
+    shared_playout_.reset();
+#endif
     int32_t result = 0;
     if (synthetic_adm_) {
       synthetic_adm_->StopPlayout();
@@ -499,7 +550,11 @@ int32_t AdmProxy::InitPlayout() {
   return RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     if (IsPlatformPlayoutActive()) {
+#ifdef _WIN32
+      return InitWindowsPlayout();
+#else
       return platform_adm_->InitPlayout();
+#endif
     }
     // Synthetic mode
     if (synthetic_adm_) {
@@ -513,6 +568,9 @@ bool AdmProxy::PlayoutIsInitialized() const {
   return RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     if (IsPlatformPlayoutActive()) {
+#ifdef _WIN32
+      if (shared_playout_) return shared_playout_->Initialized();
+#endif
       return platform_adm_->PlayoutIsInitialized();
     }
     // Synthetic mode
@@ -561,6 +619,9 @@ int32_t AdmProxy::StartPlayout() {
     playing_ = true;
 
     if (IsPlatformPlayoutActive()) {
+#ifdef _WIN32
+      if (shared_playout_) return shared_playout_->Start() ? 0 : -1;
+#endif
       return platform_adm_->StartPlayout();
     }
     // Synthetic mode
@@ -575,6 +636,9 @@ int32_t AdmProxy::StopPlayout() {
   return RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     playing_ = false;
+#ifdef _WIN32
+    shared_playout_.reset();
+#endif
 
     // Stop both ADMs
     if (synthetic_adm_) {
@@ -591,6 +655,9 @@ bool AdmProxy::Playing() const {
   return RunOnWorker([this] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     if (IsPlatformPlayoutActive()) {
+#ifdef _WIN32
+      if (shared_playout_) return shared_playout_->Active();
+#endif
       return platform_adm_->Playing();
     }
     return synthetic_adm_ && synthetic_adm_->Playing();
@@ -850,6 +917,12 @@ int32_t AdmProxy::PlayoutDelay(uint16_t* delayMS) const {
   return RunOnWorker([this, delayMS] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     if (IsPlatformPlayoutActive()) {
+#ifdef _WIN32
+      if (shared_playout_) {
+        *delayMS = 20;
+        return 0;
+      }
+#endif
       return platform_adm_->PlayoutDelay(delayMS);
     }
     if (synthetic_adm_) {

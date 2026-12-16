@@ -1,0 +1,13 @@
+DataCall para Windows x64 · DataGlobal
+Versión 0.10.1.1
+
+1. Si recibiste el ZIP, extrae su contenido a una carpeta local en la que tengas permiso de escritura. Conserva los avisos de licencia.
+2. Abre DataCall.exe e inicia sesión con tu propia cuenta de Microsoft 365. Puedes mantener cerrado el cliente oficial de Teams. Se requiere Microsoft Edge WebView2 y una conexión a Internet.
+3. En la configuración de dispositivos, elige el altavoz y el micrófono que vas a usar. Para probar, utiliza una llamada de prueba antes de una reunión importante. Recomendamos 720p para equipos con recursos limitados.
+4. Para cerrar por completo, usa Salir en el icono de la bandeja de Windows.
+
+Se trata de un cliente independiente en pruebas, basado en Rusty Teams. No está firmado digitalmente. Si Windows o tu organización bloquean la ejecución, consulta a TI. Comprueba el SHA-256 con el remitente. No desactives las protecciones del equipo.
+
+El cliente utiliza Teams web en segundo plano y guarda la sesión en el perfil de Windows del usuario. La base de datos local no añade cifrado propio. No compartas tu perfil ni registros de llamadas. MCP, agentes externos y actualizaciones automáticas están desactivados. Los efectos de fondo usan componentes incluidos que se extraen junto al ejecutable.
+
+El paquete no contiene cuentas precargadas. La licencia del proyecto original se conserva en LICENSE.

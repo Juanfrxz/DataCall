@@ -158,10 +158,14 @@ impl RelayCache {
     /// Resolves the relay host: respects a non-default `configured` host or `TEAMS_RELAY_HOST`,
     /// otherwise probes [`RELAY_CANDIDATES`] in parallel and caches the lowest-latency host.
     pub async fn resolve_host(&self, configured: &str) -> RelaySelection {
-        let env_value = std::env::var(RELAY_HOST_ENV).ok();
+        let host = if RELAY_CANDIDATES.contains(&configured) {
+            configured
+        } else {
+            DEFAULT_RELAY_HOST
+        };
         self.resolve_host_with(
-            configured,
-            env_value.as_deref(),
+            host,
+            None,
             RELAY_CANDIDATES,
             RELAY_PROBE_PORT,
             RELAY_PROBE_TIMEOUT,

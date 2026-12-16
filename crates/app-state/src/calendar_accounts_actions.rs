@@ -17,6 +17,9 @@ use chatsvc::{
 use crate::app_state::AppState;
 use crate::runtime;
 
+// Keep Outlook active. Do not start OAuth listeners or accept third-party feeds.
+const EXTERNAL_CALENDARS: bool = false;
+
 impl AppState {
     pub fn calendar_accounts(&self) -> CalendarAccounts {
         load_calendar_accounts(&self.store)
@@ -46,6 +49,10 @@ impl AppState {
         password: String,
         cx: &mut Context<Self>,
     ) {
+        if !EXTERNAL_CALENDARS {
+            self.raise_notice(tr("settings.calendar.not_in_build"), None, cx);
+            return;
+        }
         let store = self.store.clone();
         let connecting = runtime::spawn(async move {
             let mut accounts = load_calendar_accounts(&store);
@@ -126,6 +133,10 @@ impl AppState {
         summary: String,
         cx: &mut Context<Self>,
     ) {
+        if !EXTERNAL_CALENDARS {
+            self.raise_notice(tr("settings.calendar.not_in_build"), None, cx);
+            return;
+        }
         let store = self.store.clone();
         let connecting = runtime::spawn(async move {
             let mut accounts = load_calendar_accounts(&store);
@@ -320,6 +331,10 @@ impl AppState {
     }
 
     pub fn connect_google_calendar(&mut self, cx: &mut Context<Self>) {
+        if !EXTERNAL_CALENDARS {
+            self.raise_notice(tr("settings.calendar.not_in_build"), None, cx);
+            return;
+        }
         if self.google_connect_pending.is_some() {
             self.reopen_google_connect(cx);
             return;

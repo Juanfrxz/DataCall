@@ -55,8 +55,11 @@ pub fn metrics(window_width: f32, window_height: f32) -> DialogMetrics {
     }
 }
 
-pub fn available(section: SettingsSection, agents_available: bool) -> SettingsSection {
-    if section == SettingsSection::Agents && !agents_available {
+pub fn available(section: SettingsSection, _agents_available: bool) -> SettingsSection {
+    if matches!(
+        section,
+        SettingsSection::Agents | SettingsSection::Mcp | SettingsSection::CalendarAccounts
+    ) {
         SettingsSection::General
     } else {
         section
@@ -446,8 +449,11 @@ mod tests {
         );
         assert_eq!(
             available(SettingsSection::Agents, true),
-            SettingsSection::Agents
+            SettingsSection::General
         );
-        assert_eq!(available(SettingsSection::Mcp, false), SettingsSection::Mcp);
+        assert_eq!(
+            available(SettingsSection::Mcp, false),
+            SettingsSection::General
+        );
     }
 }

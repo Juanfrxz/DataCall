@@ -17,6 +17,8 @@ use crate::tools::TeamsTools;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServerError {
+    #[error("MCP is disabled in this build")]
+    Disabled,
     #[error("port {port} is already in use, choose another port in rusty-teams Settings > MCP")]
     PortInUse { port: u16 },
     #[error("cannot start the MCP server on port {port}: {source}")]
@@ -42,6 +44,9 @@ pub async fn start(
     port: u16,
     token: String,
 ) -> Result<ServerHandle, ServerError> {
+    if !crate::ENABLED {
+        return Err(ServerError::Disabled);
+    }
     let listener = TcpListener::bind(("127.0.0.1", port))
         .await
         .map_err(|source| match source.kind() {
